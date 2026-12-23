@@ -2,19 +2,24 @@ import React, { useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import { fitlogiApi } from "../api/fitlogiApi";
-import { getActiveUserId } from "../config";
+import AuthBanner from "../components/AuthBanner";
 
 const Dashboard = () => {
   const { user, logout } = useContext(AuthContext);
   const navigate = useNavigate();
   const [summary, setSummary] = useState({ exercises: 0, workouts: 0, goals: 0 });
+  const activeUserId = user?.user?.id || user?.id || null;
 
   useEffect(() => {
-    const userId = getActiveUserId("demoUser");
+    if (!activeUserId) {
+      setSummary({ exercises: 0, workouts: 0, goals: 0 });
+      return;
+    }
+
     Promise.all([
-      fitlogiApi.getExercises(userId).catch(() => []),
-      fitlogiApi.getProgress(userId).catch(() => ({ workouts: [] })),
-      fitlogiApi.getGoals().catch(() => []),
+      fitlogiApi.getExercises(activeUserId).catch(() => []),
+      fitlogiApi.getProgress(activeUserId).catch(() => ({ workouts: [] })),
+      fitlogiApi.getGoals(activeUserId).catch(() => []),
     ]).then(([ex, prog, goals]) => {
       setSummary({
         exercises: Array.isArray(ex) ? ex.length : 0,
@@ -22,7 +27,7 @@ const Dashboard = () => {
         goals: Array.isArray(goals) ? goals.length : 0,
       });
     });
-  }, []);
+  }, [activeUserId]);
 
   const quickLinks = [
     { label: "Exercise Tracker", path: "/exercise", icon: "🏋️" },
@@ -44,7 +49,7 @@ const Dashboard = () => {
           color: "#fff",
           borderRadius: 20,
           padding: 32,
-          marginBottom: 28,
+          marginBottom: 24,
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
@@ -54,13 +59,15 @@ const Dashboard = () => {
       >
         <div>
           <h1 style={{ margin: "0 0 8px", color: "#fff" }}>
-            Welcome{user?.user?.name ? `, ${user.user.name}` : " to FitLogi"} 👋
+            {user?.user?.name ? `Welcome, ${user.user.name} 👋` : "Guest Dashboard"}
           </h1>
           <p style={{ margin: 0, opacity: 0.9 }}>
-            Your training metrics, nutrition tools, and active fitness targets in one hub.
+            {user
+              ? "Your training metrics, nutrition tools, and active fitness targets in one hub."
+              : "Signed out — personal metrics are cleared until you sign in."}
           </p>
         </div>
-        {user && (
+        {user ? (
           <button
             onClick={logout}
             style={{
@@ -75,8 +82,25 @@ const Dashboard = () => {
           >
             Sign Out
           </button>
+        ) : (
+          <button
+            onClick={() => navigate("/login")}
+            style={{
+              background: "#fff",
+              color: "#5568d3",
+              border: "none",
+              padding: "10px 18px",
+              borderRadius: 10,
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            Sign In
+          </button>
         )}
       </div>
+
+      <AuthBanner />
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 18, marginBottom: 28 }}>
         {[

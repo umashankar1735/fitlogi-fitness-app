@@ -1,9 +1,12 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useContext } from "react";
+import { AuthContext } from "../context/AuthContext";
+import AuthBanner from "../components/AuthBanner";
 import { fitlogiApi } from "../api/fitlogiApi";
-import { getActiveUserId } from "../config";
 import "./Exercise.css";
 
 function Exercise() {
+  const { user } = useContext(AuthContext);
+  const userId = user?.user?.id || user?.id || null;
   const [exercises, setExercises] = useState([]);
   const [statusMsg, setStatusMsg] = useState("");
   const [formData, setFormData] = useState({
@@ -16,11 +19,14 @@ function Exercise() {
   const [editingId, setEditingId] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [filterCategory, setFilterCategory] = useState("All");
-  const userId = getActiveUserId("user123");
 
   const categories = ["All", "Cardio", "Strength", "Flexibility", "Sports", "Other"];
 
   const fetchExercises = useCallback(async () => {
+    if (!userId) {
+      setExercises([]);
+      return;
+    }
     try {
       const data = await fitlogiApi.getExercises(userId);
       setExercises(Array.isArray(data) ? data : []);
@@ -39,6 +45,10 @@ function Exercise() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!userId) {
+      setStatusMsg("Please sign in (or click Load Demo Account) to log exercises.");
+      return;
+    }
     const dataToSend = { ...formData, userId };
 
     try {
@@ -120,6 +130,7 @@ function Exercise() {
       </div>
 
       <div className="exercise-container">
+        <AuthBanner contextLabel="exercises" />
         {statusMsg && (
           <div style={{ marginBottom: 16, padding: "12px 16px", borderRadius: 10, background: "#eef2ff", color: "#3730a3", fontWeight: 600 }}>
             {statusMsg}

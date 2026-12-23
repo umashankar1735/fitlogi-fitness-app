@@ -1,11 +1,13 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useContext } from "react";
 import { useNavigate } from "react-router-dom";
+import { AuthContext } from "../context/AuthContext";
 import { fitlogiApi } from "../api/fitlogiApi";
-import { getActiveUserId } from "../config";
 import "./DietHome.css";
 
 export default function DietHome() {
   const navigate = useNavigate();
+  const { user } = useContext(AuthContext);
+  const userId = user?.user?.id || user?.id || null;
   const [userProfile, setUserProfile] = useState(null);
 
   useEffect(() => {
@@ -54,8 +56,16 @@ export default function DietHome() {
 
   useEffect(() => {
     const fetchStats = async () => {
+      if (!userId) {
+        setQuickStats([
+          { label: "Today's Calories", value: "0", icon: "🔥", color: "#ff6b6b" },
+          { label: "Exercises Today", value: "0", icon: "🏋️", color: "#4ecdc4" },
+          { label: "Active Days", value: "0", icon: "📅", color: "#95e1d3" },
+        ]);
+        return;
+      }
+
       try {
-        const userId = getActiveUserId("user123");
         const exercises = await fitlogiApi.getExercises(userId);
         if (!Array.isArray(exercises)) return;
 
@@ -82,7 +92,7 @@ export default function DietHome() {
     };
 
     fetchStats();
-  }, []);
+  }, [userId]);
 
   return (
     <div className="diet-page">

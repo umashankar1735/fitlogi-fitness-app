@@ -46,21 +46,22 @@ export function resolveApiBase() {
 
 export const API_BASE = resolveApiBase();
 
-export function getActiveUserId(fallback = "demoUser") {
-  const storedId = localStorage.getItem("userId");
-  if (storedId) return storedId;
+export function getActiveUserId(fallback = null) {
   try {
     const userObj = JSON.parse(localStorage.getItem("user") || "null");
-    if (userObj?.user?.id) return userObj.user.id;
-    if (userObj?.id) return userObj.id;
+    if (userObj?.user?.id) return String(userObj.user.id);
+    if (userObj?.id) return String(userObj.id);
   } catch {
     // ignore malformed storage
   }
-  return fallback;
+  const storedId = localStorage.getItem("userId");
+  return storedId || fallback;
 }
 
 export function setActiveUserId(userId) {
   if (userId) {
     localStorage.setItem("userId", String(userId));
+  } else {
+    localStorage.removeItem("userId");
   }
 }

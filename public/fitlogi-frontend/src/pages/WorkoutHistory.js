@@ -1,16 +1,23 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useContext } from "react";
+import { AuthContext } from "../context/AuthContext";
+import AuthBanner from "../components/AuthBanner";
 import { fitlogiApi } from "../api/fitlogiApi";
-import { getActiveUserId } from "../config";
 import "./WorkoutHistory.css";
 
 const WorkoutHistory = () => {
+  const { user } = useContext(AuthContext);
+  const userId = user?.user?.id || user?.id || null;
   const [workouts, setWorkouts] = useState([]);
   const [selected, setSelected] = useState(null);
 
   useEffect(() => {
-    const localSaved = JSON.parse(localStorage.getItem("workouts") || "[]");
+    if (!userId) {
+      setWorkouts([]);
+      setSelected(null);
+      return;
+    }
     fitlogiApi
-      .getProgress(getActiveUserId("demoUser"))
+      .getProgress(userId)
       .then((res) => {
         const remote = (res?.workouts || []).map((w) => ({
           _id: w._id,
@@ -25,16 +32,10 @@ const WorkoutHistory = () => {
                 .map((s) => s.trim())
                 .filter(Boolean),
         }));
-        const merged = [...localSaved, ...remote].sort(
-          (a, b) => new Date(b.date) - new Date(a.date)
-        );
-        setWorkouts(merged);
+        setWorkouts(remote.sort((a, b) => new Date(b.date) - new Date(a.date)));
       })
-      .catch(() => {
-        const sorted = [...localSaved].sort((a, b) => new Date(b.date) - new Date(a.date));
-        setWorkouts(sorted);
-      });
-  }, []);
+      .catch(() => setWorkouts([]));
+  }, [userId]);
 
   const handleDelete = async (index, workout) => {
     if (workout?._id) {
@@ -48,6 +49,7 @@ const WorkoutHistory = () => {
   return (
     <div className="wh-container">
       <h2>📊 Workout History</h2>
+      <AuthBanner contextLabel="workout history" />
       <div className="wh-list">
         {workouts.length === 0 ? (
           <p className="wh-empty">No workouts found.</p>

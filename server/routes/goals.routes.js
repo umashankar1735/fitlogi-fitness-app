@@ -4,13 +4,20 @@ const Goal = require("../models/Goal");
 const { isMongoConnected } = require("../db");
 const { loadStore, persistStore, makeId } = require("../store/fitlogiStore");
 
-router.get("/", async (_req, res) => {
+router.get("/", async (req, res) => {
   try {
+    const userId = req.query.userId;
     if (isMongoConnected()) {
-      const goals = await Goal.find().sort({ createdAt: -1 });
+      const query = userId ? { userId } : {};
+      const goals = await Goal.find(query).sort({ createdAt: -1 });
       return res.json(goals);
     }
-    res.json(loadStore().goals);
+
+    const allGoals = loadStore().goals;
+    if (userId) {
+      return res.json(allGoals.filter((g) => (g.userId || "demoUser") === userId));
+    }
+    res.json(allGoals);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -19,6 +26,7 @@ router.get("/", async (_req, res) => {
 router.post("/", async (req, res) => {
   try {
     const payload = {
+      userId: req.body.userId || "demoUser",
       title: (req.body.title || "").trim(),
       description: req.body.description || "",
       target: Number(req.body.target) || 0,

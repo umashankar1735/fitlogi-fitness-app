@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useContext } from "react";
+import { AuthContext } from "../context/AuthContext";
+import AuthBanner from "../components/AuthBanner";
 import { fitlogiApi } from "../api/fitlogiApi";
-import { getActiveUserId } from "../config";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, CartesianGrid, Legend } from "recharts";
 import "./Progress.css";
 
@@ -27,7 +28,8 @@ const Progress = () => {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState({ type: "", text: "" });
 
-  const userId = getActiveUserId("demoUser");
+  const { user } = useContext(AuthContext);
+  const userId = user?.user?.id || user?.id || null;
 
   const processProgressData = useCallback((workouts) => {
     if (!workouts.length) {
@@ -113,6 +115,11 @@ const Progress = () => {
   }, []);
 
   const fetchProgressData = useCallback(async () => {
+    if (!userId) {
+      setWorkoutLogs([]);
+      processProgressData([]);
+      return;
+    }
     try {
       const data = await fitlogiApi.getProgress(userId);
       if (data?.workouts && Array.isArray(data.workouts)) {
@@ -134,6 +141,10 @@ const Progress = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!userId) {
+      setMessage({ type: "error", text: "Please sign in (or click Load Demo Account) to log workouts." });
+      return;
+    }
     setLoading(true);
     setMessage({ type: "", text: "" });
 
@@ -180,6 +191,7 @@ const Progress = () => {
         </div>
 
         <div className="progress-content">
+          <AuthBanner contextLabel="workout progress and charts" />
           {/* Stats Dashboard */}
           <div className="stats-dashboard">
             <div className="stat-card">

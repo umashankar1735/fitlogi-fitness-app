@@ -170,10 +170,10 @@ function getInitialFallbackStore() {
       },
     ],
     exercises: [
-      { _id: "ex-1", userId: "user123", name: "Morning Interval Run", category: "Cardio", duration: 35, calories: 340, date: daysAgoIso(0) },
-      { _id: "ex-2", userId: "user123", name: "Incline Push-Ups & Dips", category: "Strength", duration: 25, calories: 190, date: daysAgoIso(0) },
-      { _id: "ex-3", userId: "user123", name: "Sun Salutation Yoga", category: "Flexibility", duration: 20, calories: 95, date: daysAgoIso(1) },
-      { _id: "ex-4", userId: "user123", name: "Zone 2 Stationary Cycling", category: "Cardio", duration: 40, calories: 320, date: daysAgoIso(2) },
+      { _id: "ex-1", userId: "demoUser", name: "Morning Interval Run", category: "Cardio", duration: 35, calories: 340, date: daysAgoIso(0) },
+      { _id: "ex-2", userId: "demoUser", name: "Incline Push-Ups & Dips", category: "Strength", duration: 25, calories: 190, date: daysAgoIso(0) },
+      { _id: "ex-3", userId: "demoUser", name: "Sun Salutation Yoga", category: "Flexibility", duration: 20, calories: 95, date: daysAgoIso(1) },
+      { _id: "ex-4", userId: "demoUser", name: "Zone 2 Stationary Cycling", category: "Cardio", duration: 40, calories: 320, date: daysAgoIso(2) },
     ],
     workouts: [
       { _id: "w-1", userId: "demoUser", date: daysAgoIso(5), workoutName: "Foundation Strength", exercises: "Squats, Lunges, Plank Holds", durationMinutes: 40, caloriesBurned: 290, notes: "Strong depth on squats" },
@@ -184,9 +184,9 @@ function getInitialFallbackStore() {
       { _id: "w-6", userId: "demoUser", date: daysAgoIso(0), workoutName: "Morning Cardio & Core", exercises: "Running, Mountain Climbers, Planks", durationMinutes: 42, caloriesBurned: 380, notes: "Consistent morning energy" },
     ],
     goals: [
-      { _id: "goal-1", title: "Run 5K Under 24 Minutes", description: "Build aerobic speed through weekly interval sprints.", target: 24, unit: "minutes", category: "Endurance", deadline: "2027-02-01" },
-      { _id: "goal-2", title: "Bench Press Body Weight", description: "Progressive chest & triceps strength block four days a week.", target: 75, unit: "kg", category: "Muscle Gain", deadline: "2027-03-01" },
-      { _id: "goal-3", title: "Daily Step Consistency", description: "Hit 10,000 steps per day paired with balanced protein meals.", target: 10000, unit: "steps", category: "Habit Formation", deadline: "2027-01-31" },
+      { _id: "goal-1", userId: "demoUser", title: "Run 5K Under 24 Minutes", description: "Build aerobic speed through weekly interval sprints.", target: 24, unit: "minutes", category: "Endurance", deadline: "2027-02-01" },
+      { _id: "goal-2", userId: "demoUser", title: "Bench Press Body Weight", description: "Progressive chest & triceps strength block four days a week.", target: 75, unit: "kg", category: "Muscle Gain", deadline: "2027-03-01" },
+      { _id: "goal-3", userId: "demoUser", title: "Daily Step Consistency", description: "Hit 10,000 steps per day paired with balanced protein meals.", target: 10000, unit: "steps", category: "Habit Formation", deadline: "2027-01-31" },
     ],
   };
 }
@@ -226,11 +226,13 @@ async function withFallback(remoteCall, fallbackCall) {
 }
 
 export const fitlogiApi = {
-  getExercises: (userId) =>
-    withFallback(
+  getExercises: (userId) => {
+    if (!userId) return Promise.resolve([]);
+    return withFallback(
       () => http.get(`/api/exercises/user/${encodeURIComponent(userId)}`),
-      () => readLocalFallback().exercises
-    ),
+      () => readLocalFallback().exercises.filter((e) => e.userId === userId)
+    );
+  },
 
   createExercise: (payload) =>
     withFallback(
@@ -299,11 +301,13 @@ export const fitlogiApi = {
       }
     ),
 
-  getProgress: (userId) =>
-    withFallback(
+  getProgress: (userId) => {
+    if (!userId) return Promise.resolve({ workouts: [] });
+    return withFallback(
       () => http.get(`/api/progress/progress/${encodeURIComponent(userId)}`),
-      () => ({ workouts: readLocalFallback().workouts })
-    ),
+      () => ({ workouts: readLocalFallback().workouts.filter((w) => w.userId === userId) })
+    );
+  },
 
   logWorkout: (payload) =>
     withFallback(
@@ -328,18 +332,20 @@ export const fitlogiApi = {
       }
     ),
 
-  getGoals: () =>
-    withFallback(
-      () => http.get("/api/goals"),
-      () => readLocalFallback().goals
-    ),
+  getGoals: (userId) => {
+    if (!userId) return Promise.resolve([]);
+    return withFallback(
+      () => http.get("/api/goals", { params: { userId } }),
+      () => readLocalFallback().goals.filter((g) => (g.userId || "demoUser") === userId)
+    );
+  },
 
   createGoal: (payload) =>
     withFallback(
       () => http.post("/api/goals", payload),
       () => {
         const db = readLocalFallback();
-        const goal = { _id: makeId("goal"), ...payload };
+        const goal = { _id: makeId("goal"), userId: payload.userId || "demoUser", ...payload };
         db.goals.unshift(goal);
         writeLocalFallback(db);
         return goal;

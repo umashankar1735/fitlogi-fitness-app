@@ -1,8 +1,12 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useContext } from "react";
+import { AuthContext } from "../context/AuthContext";
+import AuthBanner from "../components/AuthBanner";
 import { fitlogiApi } from "../api/fitlogiApi";
 import "./Goals.css";
 
 function Goals() {
+  const { user } = useContext(AuthContext);
+  const userId = user?.user?.id || user?.id || null;
   const [showModal, setShowModal] = useState(false);
   const [goals, setGoals] = useState([]);
   const [error, setError] = useState("");
@@ -16,23 +20,32 @@ function Goals() {
   });
 
   useEffect(() => {
+    if (!userId) {
+      setGoals([]);
+      return;
+    }
     fitlogiApi
-      .getGoals()
+      .getGoals(userId)
       .then((data) => setGoals(Array.isArray(data) ? data : []))
       .catch(() => setError("Failed to load goals."));
-  }, []);
+  }, [userId]);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
   const handleSubmit = async () => {
+    if (!userId) {
+      setError("Please sign in (or click Load Demo Account) to save goals.");
+      setShowModal(false);
+      return;
+    }
     if (!formData.title.trim()) {
       setError("Please provide a goal title.");
       return;
     }
     try {
-      const created = await fitlogiApi.createGoal(formData);
+      const created = await fitlogiApi.createGoal({ ...formData, userId });
       setGoals((prev) => [created, ...prev]);
       setFormData({
         title: "",
@@ -69,6 +82,7 @@ function Goals() {
       </div>
 
       {error && <p style={{ color: "#dc2626", textAlign: "center" }}>{error}</p>}
+      <AuthBanner contextLabel="personal goals" />
 
       <div className="active-goals">
         <h3>Active Goals ({goals.length})</h3>

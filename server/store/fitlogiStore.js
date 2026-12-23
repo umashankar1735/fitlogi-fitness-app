@@ -283,6 +283,7 @@ function createSeedGoals() {
   return [
     {
       _id: "goal-1",
+      userId: "demoUser",
       title: "Run 5K Under 24 Minutes",
       description: "Build aerobic speed through weekly interval sprints and tempo runs.",
       target: 24,
@@ -293,6 +294,7 @@ function createSeedGoals() {
     },
     {
       _id: "goal-2",
+      userId: "demoUser",
       title: "Bench Press Body Weight",
       description: "Progressive chest & triceps strength block four days a week.",
       target: 75,
@@ -303,6 +305,7 @@ function createSeedGoals() {
     },
     {
       _id: "goal-3",
+      userId: "demoUser",
       title: "Daily Step Consistency",
       description: "Hit 10,000 steps per day paired with balanced protein meals.",
       target: 10000,

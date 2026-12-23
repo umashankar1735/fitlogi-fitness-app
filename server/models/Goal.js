@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 
 const goalSchema = new mongoose.Schema({
+  userId: { type: String, default: "demoUser" },
   title: { type: String, required: true },
   description: String,
   target: Number,
