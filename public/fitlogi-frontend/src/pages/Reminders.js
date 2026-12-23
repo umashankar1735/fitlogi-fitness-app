@@ -35,7 +35,7 @@ const Reminders = () => {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!title || !time || days.length === 0) {
-      alert("Please fill all fields");
+      showToast("Please enter title, time, and at least one day.");
       return;
     }
 

@@ -67,7 +67,7 @@
 .nav-links {
   list-style: none;
   display: flex;
-  gap: 8px;
+  gap: 4px;
   margin: 0;
   padding: 0;
   align-items: center;
@@ -76,15 +76,16 @@
 .nav-link {
   color: #495057;
   text-decoration: none;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 600;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  padding: 10px 16px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  padding: 8px 12px;
   border-radius: 10px;
   position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
   overflow: hidden;
 }
 
@@ -117,7 +118,7 @@
 }
 
 .nav-link.active {
-  color: white;
+  color: #ffffff !important;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
 }
@@ -138,18 +139,19 @@
 
 /* CTA Button */
 .nav-cta {
-  margin-left: 12px;
+  margin-left: 8px;
 }
 
 .cta-button {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
   border: none;
-  padding: 12px 28px;
+  padding: 10px 20px;
   border-radius: 10px;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.3s ease;
   box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
   letter-spacing: 0.3px;
@@ -203,7 +205,7 @@
 }
 
 /* Responsive Styles */
-@media (max-width: 968px) {
+@media (max-width: 1120px) {
   .navbar {
     padding: 15px 5%;
   }

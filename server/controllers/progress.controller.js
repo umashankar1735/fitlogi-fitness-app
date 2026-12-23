@@ -1,128 +1,176 @@
 const Progress = require("../models/Progress");
+const { isMongoConnected } = require("../db");
+const { loadStore, persistStore, makeId } = require("../store/fitlogiStore");
 
-// 🆕 LOG WORKOUT — matches frontend route POST /api/progress/log
-exports.logWorkout = async (req, res) => {
+function normalizeWorkoutPayload(body) {
+  return {
+    userId: body.userId || "demoUser",
+    date: body.date ? new Date(body.date).toISOString() : new Date().toISOString(),
+    workoutName: (body.workoutName || "").trim(),
+    exercises: body.exercises ?? "",
+    durationMinutes: Number(body.durationMinutes) || 0,
+    caloriesBurned: Number(body.caloriesBurned) || 0,
+    notes: body.notes || "",
+  };
+}
+
+/**
+ * Compute weekly duration, calories, and logged workout entries for /progress/:userId.
+ */
+exports.getDashboardProgress = async (req, res) => {
   try {
-    const { userId, date, workoutName, exercises, notes, durationMinutes, caloriesBurned } = req.body;
+    const { userId } = req.params;
+    let workouts;
 
-    if (!userId || !date || !workoutName || !exercises) {
-      return res.status(400).json({ message: "Missing required fields" });
+    if (isMongoConnected()) {
+      workouts = await Progress.find({ userId }).sort({ date: -1 }).lean();
+    } else {
+      const store = loadStore();
+      workouts = store.progressLogs
+        .filter((w) => w.userId === userId)
+        .sort((a, b) => new Date(b.date) - new Date(a.date));
     }
 
-    const newEntry = new Progress({
-      userId,
-      date,
-      workoutName,
-      exercises,
-      notes,
-      durationMinutes,
-      caloriesBurned,
-    });
+    res.json({ workouts });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to get progress data", error: err.message });
+  }
+};
 
-    await newEntry.save();
+exports.logWorkout = async (req, res) => {
+  try {
+    const payload = normalizeWorkoutPayload(req.body);
+    if (!payload.workoutName) {
+      return res.status(400).json({ message: "Workout name is required" });
+    }
+
+    if (isMongoConnected()) {
+      const newEntry = await Progress.create(payload);
+      return res.status(201).json({ message: "Workout logged successfully", progress: newEntry });
+    }
+
+    const store = loadStore();
+    const newEntry = { _id: makeId(), ...payload, createdAt: new Date().toISOString() };
+    store.progressLogs.unshift(newEntry);
+    persistStore();
     res.status(201).json({ message: "Workout logged successfully", progress: newEntry });
   } catch (error) {
-    console.error("❌ Error logging workout:", error);
     res.status(500).json({ message: "Error logging workout", error: error.message });
   }
 };
 
-// ➕ Add Progress (generic)
-exports.addProgress = async (req, res) => {
-  try {
-    const progress = new Progress(req.body);
-    await progress.save();
-    res.status(201).json(progress);
-  } catch (err) {
-    console.error("❌ Error adding progress:", err);
-    res.status(400).json({ message: "Failed to add progress", error: err.message });
-  }
-};
+exports.addProgress = exports.logWorkout;
 
-// 📄 Get All Progress for User
 exports.getUserProgress = async (req, res) => {
   try {
     const { userId } = req.params;
-    const progress = await Progress.find({ userId }).sort({ date: -1 });
+    if (isMongoConnected()) {
+      const progress = await Progress.find({ userId }).sort({ date: -1 });
+      return res.json(progress);
+    }
+    const store = loadStore();
+    const progress = store.progressLogs
+      .filter((w) => w.userId === userId)
+      .sort((a, b) => new Date(b.date) - new Date(a.date));
     res.json(progress);
   } catch (err) {
-    console.error("❌ Error fetching user progress:", err);
     res.status(500).json({ message: "Failed to get user progress", error: err.message });
   }
 };
 
-// 📅 Filter by Date Range
 exports.filterByDateRange = async (req, res) => {
   const { userId } = req.params;
   const { startDate, endDate } = req.query;
 
   try {
-    const data = await Progress.find({
-      userId,
-      date: {
-        $gte: new Date(startDate),
-        $lte: new Date(endDate),
-      },
-    }).sort({ date: 1 });
+    if (isMongoConnected()) {
+      const data = await Progress.find({
+        userId,
+        date: { $gte: new Date(startDate), $lte: new Date(endDate) },
+      }).sort({ date: 1 });
+      return res.json(data);
+    }
 
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    const store = loadStore();
+    const data = store.progressLogs
+      .filter((w) => {
+        if (w.userId !== userId) return false;
+        const d = new Date(w.date);
+        return d >= start && d <= end;
+      })
+      .sort((a, b) => new Date(a.date) - new Date(b.date));
     res.json(data);
   } catch (err) {
-    console.error("❌ Error filtering progress by date:", err);
     res.status(500).json({ message: "Failed to filter by date range", error: err.message });
   }
 };
 
-// 📊 Get Weekly Summary
 exports.getWeeklySummary = async (req, res) => {
   const { userId } = req.params;
   const startOfWeek = new Date();
   startOfWeek.setDate(startOfWeek.getDate() - 6);
-  startOfWeek.setHours(0, 0, 0, 0); // Reset time
+  startOfWeek.setHours(0, 0, 0, 0);
 
   try {
-    const progress = await Progress.find({
-      userId,
-      date: { $gte: startOfWeek },
-    });
+    const logs = isMongoConnected()
+      ? await Progress.find({ userId, date: { $gte: startOfWeek } })
+      : loadStore().progressLogs.filter(
+          (w) => w.userId === userId && new Date(w.date) >= startOfWeek
+        );
 
-    const totalMins = progress.reduce((sum, item) => sum + (item.durationMinutes || 0), 0);
-    const totalCalories = progress.reduce((sum, item) => sum + (item.caloriesBurned || 0), 0);
+    const totalMinutes = logs.reduce((sum, item) => sum + (Number(item.durationMinutes) || 0), 0);
+    const totalCalories = logs.reduce((sum, item) => sum + (Number(item.caloriesBurned) || 0), 0);
 
     res.json({
-      totalMinutes: totalMins,
-      avgCalories: progress.length > 0 ? totalCalories / progress.length : 0,
-      daysTracked: progress.length,
+      totalMinutes,
+      avgCalories: logs.length > 0 ? Math.round(totalCalories / logs.length) : 0,
+      daysTracked: logs.length,
     });
   } catch (err) {
-    console.error("❌ Error fetching weekly summary:", err);
     res.status(500).json({ message: "Failed to get weekly summary", error: err.message });
   }
 };
 
-// ✏️ Update Progress
 exports.updateProgress = async (req, res) => {
   try {
-    const updated = await Progress.findByIdAndUpdate(req.params.id, req.body, { new: true });
-    if (!updated) {
-      return res.status(404).json({ message: "Progress entry not found" });
+    const { id } = req.params;
+    if (isMongoConnected()) {
+      const updated = await Progress.findByIdAndUpdate(id, req.body, { new: true });
+      if (!updated) return res.status(404).json({ message: "Workout not found" });
+      return res.json(updated);
     }
-    res.json(updated);
+
+    const store = loadStore();
+    const idx = store.progressLogs.findIndex((item) => item._id === id);
+    if (idx === -1) return res.status(404).json({ message: "Workout not found" });
+    store.progressLogs[idx] = { ...store.progressLogs[idx], ...req.body, _id: id };
+    persistStore();
+    res.json(store.progressLogs[idx]);
   } catch (err) {
-    console.error("❌ Error updating progress:", err);
-    res.status(500).json({ message: "Failed to update progress", error: err.message });
+    res.status(500).json({ message: "Failed to update workout", error: err.message });
   }
 };
 
-// ❌ Delete Progress
 exports.deleteProgress = async (req, res) => {
   try {
-    const deleted = await Progress.findByIdAndDelete(req.params.id);
-    if (!deleted) {
-      return res.status(404).json({ message: "Progress entry not found" });
+    const { id } = req.params;
+    if (isMongoConnected()) {
+      const deleted = await Progress.findByIdAndDelete(id);
+      if (!deleted) return res.status(404).json({ message: "Workout not found" });
+      return res.json({ message: "Workout deleted" });
     }
-    res.json({ message: "Deleted successfully" });
+
+    const store = loadStore();
+    const before = store.progressLogs.length;
+    store.progressLogs = store.progressLogs.filter((item) => item._id !== id);
+    if (store.progressLogs.length === before) {
+      return res.status(404).json({ message: "Workout not found" });
+    }
+    persistStore();
+    res.json({ message: "Workout deleted" });
   } catch (err) {
-    console.error("❌ Error deleting progress:", err);
-    res.status(500).json({ message: "Failed to delete progress", error: err.message });
+    res.status(500).json({ message: "Failed to delete workout", error: err.message });
   }
 };

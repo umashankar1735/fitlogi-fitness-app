@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import Navbar from "../components/Navbar";
+import React, { useState, useEffect, useCallback } from "react";
+import { fitlogiApi } from "../api/fitlogiApi";
 import "./CalorieDetails.css";
 
 function CalorieDetails() {
@@ -13,27 +13,23 @@ function CalorieDetails() {
 
   const categories = ["All", "Breakfast", "Lunch", "Dinner", "Snacks", "Beverages"];
 
+  const fetchFoods = useCallback(async () => {
+    try {
+      const data = await fitlogiApi.getCalorieFoods();
+      if (Array.isArray(data) && data.length > 0) {
+        setFoods(data);
+      } else {
+        setFoods(generateSampleFoods());
+      }
+    } catch {
+      setFoods(generateSampleFoods());
+    }
+  }, []);
+
   useEffect(() => {
     fetchFoods();
     loadDailyLog();
-  }, []);
-
-  const fetchFoods = async () => {
-    try {
-      const response = await fetch("http://localhost:5001/api/foods");
-      const data = await response.json();
-      // Ensure data is an array
-      if (Array.isArray(data)) {
-        setFoods(data);
-      } else {
-        console.warn("API returned non-array data, using sample foods");
-        setFoods(generateSampleFoods());
-      }
-    } catch (error) {
-      console.error("Error fetching foods:", error);
-      setFoods(generateSampleFoods());
-    }
-  };
+  }, [fetchFoods]);
 
   const generateSampleFoods = () => {
     return [
@@ -103,8 +99,6 @@ function CalorieDetails() {
   const totalFat = dailyLog.reduce((sum, item) => sum + item.fat * item.servings, 0);
 
   return (
-    <>
-      <Navbar />
       <div className="calorie-tracker-page">
         <div className="calorie-hero">
           <div className="hero-overlay">
@@ -242,7 +236,6 @@ function CalorieDetails() {
           </div>
         )}
       </div>
-    </>
   );
 }
 

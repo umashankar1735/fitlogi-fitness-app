@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from "react";
-import Navbar from "../components/Navbar";
+import React, { useState, useEffect, useCallback } from "react";
+import { fitlogiApi } from "../api/fitlogiApi";
+import { getActiveUserId } from "../config";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, CartesianGrid, Legend } from "recharts";
 import "./Progress.css";
 
@@ -26,28 +27,21 @@ const Progress = () => {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState({ type: "", text: "" });
 
-  const userId = localStorage.getItem("userId") || "demoUser";
+  const userId = getActiveUserId("demoUser");
 
-  useEffect(() => {
-    fetchProgressData();
-  }, []);
-
-  const fetchProgressData = async () => {
-    try {
-      const res = await fetch(`http://localhost:5001/api/progress/progress/${userId}`);
-      const data = await res.json();
-      
-      if (data.workouts && Array.isArray(data.workouts)) {
-        setWorkoutLogs(data.workouts);
-        processProgressData(data.workouts);
-      }
-    } catch (error) {
-      console.error("Error fetching progress:", error);
+  const processProgressData = useCallback((workouts) => {
+    if (!workouts.length) {
+      setStats({
+        totalWorkouts: 0,
+        totalMinutes: 0,
+        totalCalories: 0,
+        avgDuration: 0,
+        currentStreak: 0,
+        bestStreak: 0,
+      });
+      setProgressData([]);
+      return;
     }
-  };
-
-  const processProgressData = (workouts) => {
-    if (!workouts.length) return;
 
     // Calculate stats
     const totalWorkouts = workouts.length;
@@ -116,7 +110,23 @@ const Progress = () => {
     }
     
     setProgressData(last7Days);
-  };
+  }, []);
+
+  const fetchProgressData = useCallback(async () => {
+    try {
+      const data = await fitlogiApi.getProgress(userId);
+      if (data?.workouts && Array.isArray(data.workouts)) {
+        setWorkoutLogs(data.workouts);
+        processProgressData(data.workouts);
+      }
+    } catch {
+      setMessage({ type: "error", text: "Could not load workout progress." });
+    }
+  }, [userId, processProgressData]);
+
+  useEffect(() => {
+    fetchProgressData();
+  }, [fetchProgressData]);
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -126,18 +136,10 @@ const Progress = () => {
     e.preventDefault();
     setLoading(true);
     setMessage({ type: "", text: "" });
-    
+
     try {
-      const res = await fetch("http://localhost:5001/api/progress/log", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, userId }),
-      });
-      
-      const data = await res.json();
-      
-      if (!res.ok) throw new Error(data.message || "Failed to log workout");
-      
+      await fitlogiApi.logWorkout({ ...form, userId });
+
       setMessage({ type: "success", text: "Workout logged successfully! 💪" });
       setForm({
         date: new Date().toISOString().slice(0, 10),
@@ -145,44 +147,30 @@ const Progress = () => {
         exercises: "",
         durationMinutes: "",
         caloriesBurned: "",
-        notes: ""
+        notes: "",
       });
       setShowForm(false);
-      
-      // Refresh data
-      setTimeout(() => {
-        fetchProgressData();
-        setMessage({ type: "", text: "" });
-      }, 1500);
+      await fetchProgressData();
+      setTimeout(() => setMessage({ type: "", text: "" }), 2000);
     } catch (err) {
-      setMessage({ type: "error", text: err.message });
+      setMessage({ type: "error", text: err.response?.data?.message || err.message || "Failed to log workout" });
     } finally {
       setLoading(false);
     }
   };
 
   const handleDeleteWorkout = async (workoutId) => {
-    if (!window.confirm("Are you sure you want to delete this workout?")) return;
-    
     try {
-      const res = await fetch(`http://localhost:5001/api/progress/log/${workoutId}`, {
-        method: "DELETE"
-      });
-      
-      if (!res.ok) throw new Error("Failed to delete workout");
-      
+      await fitlogiApi.deleteWorkoutLog(workoutId);
       setMessage({ type: "success", text: "Workout deleted!" });
-      fetchProgressData();
-      
+      await fetchProgressData();
       setTimeout(() => setMessage({ type: "", text: "" }), 2000);
     } catch (err) {
-      setMessage({ type: "error", text: err.message });
+      setMessage({ type: "error", text: err.message || "Failed to delete workout" });
     }
   };
 
   return (
-    <>
-      <Navbar />
       <div className="progress-page">
         <div className="progress-hero">
           <div className="hero-overlay">
@@ -421,7 +409,6 @@ const Progress = () => {
           )}
         </div>
       </div>
-    </>
   );
 };
 

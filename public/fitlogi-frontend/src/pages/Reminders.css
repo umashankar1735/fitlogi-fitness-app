@@ -1,11 +1,11 @@
 .reminders-container {
   max-width: 800px;
-  margin: auto;
+  margin: 28px auto;
   padding: 20px;
   font-family: Arial, sans-serif;
 }
 
-h1 {
+.reminders-container h1 {
   text-align: center;
   color: #333;
 }
@@ -121,27 +121,29 @@ h1 {
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
 }
 
-/* 🧁 Modal Styling */
-.modal-overlay {
+/* Modal Styling */
+.reminders-container .modal-overlay {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
-  z-index: 999;
+  background: rgba(15, 23, 42, 0.65);
+  z-index: 2000;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.modal {
-  background: white;
+.reminders-container .modal {
+  background: #ffffff;
   padding: 2rem;
-  border-radius: 12px;
+  border-radius: 14px;
   width: 90%;
   max-width: 500px;
-  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+  position: relative;
+  z-index: 2001;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
 }
 
 .modal-actions {

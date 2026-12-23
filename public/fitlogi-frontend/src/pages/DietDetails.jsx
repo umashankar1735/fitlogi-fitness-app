@@ -1,8 +1,23 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import axios from "axios";
-import Navbar from "../components/Navbar";
+import { fitlogiApi } from "../api/fitlogiApi";
 import "./DietDetails.css";
+
+const GOAL_MAP = {
+  "weight-gain-diet-plan": "weight-gain-diet-plan",
+  "weight-loose-diet-plan": "weight-loose-diet-plan",
+  "strict-diet-plan": "strict-dietplan",
+  "night-diet-plan": "night-dietplan",
+  "gm-diet-plan": "gm-dietplan",
+  "fitness-diet-plan": "fitness-dietplan",
+};
+
+const MEAL_ICONS = {
+  breakfast: "🍳",
+  lunch: "🍲",
+  dinner: "🍝",
+  snack: "🍪",
+};
 
 function DietDetails() {
   const { goal } = useParams();
@@ -13,24 +28,8 @@ function DietDetails() {
 
   const normalizedGoal = goal?.toLowerCase().replace(/\s+/g, "-");
 
-  const goalMap = {
-    "weight-gain-diet-plan": "weight-gain-diet-plan",
-    "weight-loose-diet-plan": "weight-loose-diet-plan",
-    "strict-diet-plan": "strict-dietplan",
-    "night-diet-plan": "night-dietplan",
-    "gm-diet-plan": "gm-dietplan",
-    "fitness-diet-plan": "fitness-dietplan",
-  };
-
-  const mealIcons = {
-    breakfast: "🍳",
-    lunch: "🍲",
-    dinner: "🍝",
-    snack: "🍪"
-  };
-
   useEffect(() => {
-    const backendGoal = goalMap[normalizedGoal];
+    const backendGoal = GOAL_MAP[normalizedGoal];
 
     if (!goal || !backendGoal) {
       setError("Invalid or missing goal in URL.");
@@ -38,14 +37,13 @@ function DietDetails() {
       return;
     }
 
-    axios
-      .get(`http://localhost:5001/api/foods/${backendGoal}`)
-      .then((response) => {
-        setItems(response.data);
+    fitlogiApi
+      .getDietPlanItems(backendGoal)
+      .then((data) => {
+        setItems(Array.isArray(data) ? data : []);
         setError("");
       })
-      .catch((err) => {
-        console.error("❌ Error fetching diet items:", err.message);
+      .catch(() => {
         setError("Could not fetch diet items. Please try again.");
       })
       .finally(() => setLoading(false));
@@ -58,8 +56,6 @@ function DietDetails() {
 
   return (
     <div className="diet-details-page">
-      <Navbar />
-      
       <div className="diet-details-hero">
         <div className="hero-overlay">
           <button className="back-btn" onClick={() => navigate('/diet/plans')}>
@@ -132,7 +128,7 @@ function DietDetails() {
                     <div key={meal} className="meal-section">
                       <div className="meal-header">
                         <h3>
-                          <span className="meal-icon">{mealIcons[meal]}</span>
+                          <span className="meal-icon">{MEAL_ICONS[meal]}</span>
                           {meal.charAt(0).toUpperCase() + meal.slice(1)}
                         </h3>
                         <span className="meal-calories">{mealCalories} cal</span>

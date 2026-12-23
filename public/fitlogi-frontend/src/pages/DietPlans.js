@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from "react";
-import Navbar from "../components/Navbar";
+import React, { useState } from "react";
 import "./DietPlans.css";
 import { useNavigate } from "react-router-dom";
 
@@ -77,8 +76,6 @@ const DietPlans = () => {
 
   return (
     <div className="dietplans-page">
-      <Navbar />
-      
       <div className="dietplans-hero">
         <div className="hero-overlay">
           <h1>🍽️ Diet Plans</h1>

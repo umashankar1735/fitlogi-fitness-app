@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import Navbar from "../components/Navbar";
+import { fitlogiApi } from "../api/fitlogiApi";
+import { getActiveUserId } from "../config";
 import "./DietHome.css";
 
 export default function DietHome() {
@@ -52,45 +53,39 @@ export default function DietHome() {
   ]);
 
   useEffect(() => {
-    // Fetch real-time exercise data
     const fetchStats = async () => {
       try {
-        const userId = "user123";
-        const res = await fetch(`http://localhost:5001/api/exercises/user/${userId}`);
-        const exercises = await res.json();
-        
-        // Calculate today's stats
+        const userId = getActiveUserId("user123");
+        const exercises = await fitlogiApi.getExercises(userId);
+        if (!Array.isArray(exercises)) return;
+
         const today = new Date().toDateString();
-        const todayExercises = exercises.filter(ex => 
-          new Date(ex.date).toDateString() === today
+        const todayExercises = exercises.filter(
+          (ex) => new Date(ex.date).toDateString() === today
         );
-        
-        const totalCalories = todayExercises.reduce((sum, ex) => 
-          sum + (parseInt(ex.calories) || 0), 0
+        const totalCalories = todayExercises.reduce(
+          (sum, ex) => sum + (parseInt(ex.calories, 10) || 0),
+          0
         );
-        
-        // Get unique active days
         const uniqueDays = new Set(
-          exercises.map(ex => new Date(ex.date).toDateString())
+          exercises.map((ex) => new Date(ex.date).toDateString())
         );
-        
+
         setQuickStats([
           { label: "Today's Calories", value: totalCalories.toString(), icon: "🔥", color: "#ff6b6b" },
           { label: "Exercises Today", value: todayExercises.length.toString(), icon: "🏋️", color: "#4ecdc4" },
           { label: "Active Days", value: uniqueDays.size.toString(), icon: "📅", color: "#95e1d3" },
         ]);
-      } catch (error) {
-        console.error("Error fetching stats:", error);
+      } catch {
+        // Fallback KPI values stay clean at zero if no entries exist
       }
     };
-    
+
     fetchStats();
   }, []);
 
   return (
     <div className="diet-page">
-      <Navbar />
-      
       {/* Hero Section */}
       <div className="diet-hero">
         <div className="hero-overlay">

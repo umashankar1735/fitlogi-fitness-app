@@ -1,10 +1,11 @@
 .bmi-container {
-  max-width: 500px;
-  margin: auto;
-  padding: 20px;
+  max-width: 720px;
+  margin: 32px auto;
+  padding: 28px;
   font-family: sans-serif;
-  background-color: #f8f8f8;
-  border-radius: 10px;
+  background-color: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
 }
 
 .tabs {

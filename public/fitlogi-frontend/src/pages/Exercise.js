@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from "react";
-import axios from "axios";
-import Navbar from "../components/Navbar";
+import React, { useState, useEffect, useCallback } from "react";
+import { fitlogiApi } from "../api/fitlogiApi";
+import { getActiveUserId } from "../config";
 import "./Exercise.css";
 
 function Exercise() {
   const [exercises, setExercises] = useState([]);
+  const [statusMsg, setStatusMsg] = useState("");
   const [formData, setFormData] = useState({
     name: "",
     category: "",
@@ -15,22 +16,22 @@ function Exercise() {
   const [editingId, setEditingId] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [filterCategory, setFilterCategory] = useState("All");
-  const userId = "user123";
+  const userId = getActiveUserId("user123");
 
   const categories = ["All", "Cardio", "Strength", "Flexibility", "Sports", "Other"];
 
-  const fetchExercises = async () => {
+  const fetchExercises = useCallback(async () => {
     try {
-      const res = await axios.get(`http://localhost:5001/api/exercises/user/${userId}`);
-      setExercises(res.data);
+      const data = await fitlogiApi.getExercises(userId);
+      setExercises(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.error("Error fetching exercises:", err.message);
+      setStatusMsg("Could not load exercises right now.");
     }
-  };
+  }, [userId]);
 
   useEffect(() => {
     fetchExercises();
-  }, []);
+  }, [fetchExercises]);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -42,12 +43,12 @@ function Exercise() {
 
     try {
       if (editingId) {
-        // ✏️ Update existing exercise
-        await axios.put(`http://localhost:5001/api/exercises/${editingId}`, dataToSend);
+        await fitlogiApi.updateExercise(editingId, dataToSend);
         setEditingId(null);
+        setStatusMsg("Exercise updated.");
       } else {
-        // ➕ Add new exercise
-        await axios.post("http://localhost:5001/api/exercises", dataToSend);
+        await fitlogiApi.createExercise(dataToSend);
+        setStatusMsg("Exercise logged.");
       }
 
       await fetchExercises();
@@ -58,19 +59,19 @@ function Exercise() {
         calories: "",
         date: new Date().toISOString().split("T")[0],
       });
+      setShowForm(false);
     } catch (err) {
-      console.error("Error:", err.response?.data || err.message);
-      alert("Operation failed. Check console.");
+      setStatusMsg(err.response?.data?.error || "Could not save exercise.");
     }
   };
 
   const handleDelete = async (id) => {
     try {
-      await axios.delete(`http://localhost:5001/api/exercises/${id}`);
+      await fitlogiApi.deleteExercise(id);
+      setStatusMsg("Exercise removed.");
       await fetchExercises();
-    } catch (err) {
-      console.error("Delete failed:", err.message);
-      alert("Failed to delete exercise.");
+    } catch {
+      setStatusMsg("Failed to delete exercise.");
     }
   };
 
@@ -111,8 +112,6 @@ function Exercise() {
 
   return (
     <div className="exercise-page">
-      <Navbar />
-      
       <div className="exercise-hero">
         <div className="hero-overlay">
           <h1>💪 Exercise Tracker</h1>
@@ -121,6 +120,11 @@ function Exercise() {
       </div>
 
       <div className="exercise-container">
+        {statusMsg && (
+          <div style={{ marginBottom: 16, padding: "12px 16px", borderRadius: 10, background: "#eef2ff", color: "#3730a3", fontWeight: 600 }}>
+            {statusMsg}
+          </div>
+        )}
         {/* Stats Cards */}
         <div className="stats-grid">
           <div className="stat-card">

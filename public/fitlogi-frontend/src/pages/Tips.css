@@ -11,7 +11,7 @@
   justify-content: center;
   position: relative;
   overflow: hidden;
-  margin-top: 60px;
+  margin-top: 0;
 }
 
 .tips-hero::before {

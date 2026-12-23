@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from "react";
-import Navbar from "../components/Navbar";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import "./Home.css";
 
 function Home() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [showModal, setShowModal] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
@@ -16,16 +16,23 @@ function Home() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Add animation on scroll
+    if (searchParams.get("start") === "1") {
+      setShowModal(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  useEffect(() => {
+    // Ensure cards below fold still become visible promptly on scroll or initial viewport
     const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
+      entries.forEach((entry) => {
         if (entry.isIntersecting) {
-          entry.target.classList.add('fade-in');
+          entry.target.classList.add("fade-in");
         }
       });
-    });
+    }, { threshold: 0.05 });
 
-    document.querySelectorAll('.feature-card, .stat-card').forEach((el) => {
+    document.querySelectorAll(".feature-card, .stat-card").forEach((el) => {
       observer.observe(el);
     });
 
@@ -98,7 +105,7 @@ function Home() {
       name: "Sarah Johnson",
       role: "Fitness Enthusiast",
       image: "👩‍💼",
-      text: "FitTrack transformed my fitness journey! Lost 15kg in 3 months with their personalized plans.",
+      text: "FitLogi transformed my fitness journey! Lost 15kg in 3 months with their personalized plans.",
       rating: 5
     },
     {
@@ -119,8 +126,6 @@ function Home() {
 
   return (
     <div className="home-container">
-      <Navbar />
-      
       {/* Hero Section */}
       <section className="hero-section">
         <div className="hero-content">
@@ -161,7 +166,7 @@ function Home() {
 
       {/* Features Section */}
       <section className="features-section">
-        <h2 className="section-title">Why Choose FitTrack?</h2>
+        <h2 className="section-title">Why Choose FitLogi?</h2>
         <p className="section-subtitle">Everything you need to achieve your fitness goals</p>
         <div className="features-grid">
           {features.map((feature, index) => (

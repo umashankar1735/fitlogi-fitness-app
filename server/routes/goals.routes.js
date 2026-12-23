@@ -1,36 +1,69 @@
 const express = require("express");
 const router = express.Router();
-const mongoose = require("mongoose");
+const Goal = require("../models/Goal");
+const { isMongoConnected } = require("../db");
+const { loadStore, persistStore, makeId } = require("../store/fitlogiStore");
 
-// Goal Schema
-const goalSchema = new mongoose.Schema({
-  title: String,
-  description: String,
-  target: Number,
-  unit: String,
-  category: String,
-  deadline: String,
-  createdAt: { type: Date, default: Date.now },
-});
-
-const Goal = mongoose.model("Goal", goalSchema);
-
-// GET all goals
-router.get("/", async (req, res) => {
+router.get("/", async (_req, res) => {
   try {
-    const goals = await Goal.find();
-    res.json(goals);
+    if (isMongoConnected()) {
+      const goals = await Goal.find().sort({ createdAt: -1 });
+      return res.json(goals);
+    }
+    res.json(loadStore().goals);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// POST new goal
 router.post("/", async (req, res) => {
   try {
-    const newGoal = new Goal(req.body);
-    await newGoal.save();
-    res.status(201).json(newGoal);
+    const payload = {
+      title: (req.body.title || "").trim(),
+      description: req.body.description || "",
+      target: Number(req.body.target) || 0,
+      unit: req.body.unit || "",
+      category: req.body.category || "Habit Formation",
+      deadline: req.body.deadline || "",
+      createdAt: new Date().toISOString(),
+    };
+
+    if (!payload.title) {
+      return res.status(400).json({ error: "Goal title is required" });
+    }
+
+    if (isMongoConnected()) {
+      const created = await Goal.create(payload);
+      return res.status(201).json(created);
+    }
+
+    const store = loadStore();
+    const created = { _id: makeId(), ...payload };
+    store.goals.unshift(created);
+    persistStore();
+    res.status(201).json(created);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.delete("/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (isMongoConnected()) {
+      const deleted = await Goal.findByIdAndDelete(id);
+      if (!deleted) return res.status(404).json({ error: "Goal not found" });
+      return res.json({ message: "Goal deleted" });
+    }
+
+    const store = loadStore();
+    const before = store.goals.length;
+    store.goals = store.goals.filter((g) => g._id !== id);
+    if (store.goals.length === before) {
+      return res.status(404).json({ error: "Goal not found" });
+    }
+    persistStore();
+    res.json({ message: "Goal deleted" });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

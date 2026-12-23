@@ -1,15 +1,16 @@
 const jwt = require("jsonwebtoken");
+const { getJwtSecret } = require("../db");
 
 const authMiddleware = (req, res, next) => {
-  const token = req.header("Authorization");
-  if (!token) return res.status(401).json({ message: "❌ Access denied" });
+  const authHeader = req.header("Authorization") || "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : authHeader.trim();
+  if (!token) return res.status(401).json({ message: "Access denied" });
 
   try {
-    const decoded = jwt.verify(token, "yourSecretKey"); // Replace with env var in production
-    req.user = decoded;
+    req.user = jwt.verify(token, getJwtSecret());
     next();
-  } catch (err) {
-    res.status(401).json({ message: "❌ Invalid token" });
+  } catch {
+    res.status(401).json({ message: "Invalid token" });
   }
 };
 

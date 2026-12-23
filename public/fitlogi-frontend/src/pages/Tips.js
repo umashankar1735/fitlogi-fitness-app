@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import Navbar from "../components/Navbar";
 import "./Tips.css";
 
 const tipsData = [
@@ -140,8 +139,6 @@ function Tips() {
     : tipsData.filter(tip => tip.category === selectedCategory);
 
   return (
-    <>
-      <Navbar />
       <div className="tips-page">
         <div className="tips-hero">
           <div className="hero-overlay">
@@ -191,7 +188,6 @@ function Tips() {
           </div>
         </div>
       </div>
-    </>
   );
 }
 
