@@ -335,7 +335,11 @@ export const fitlogiApi = {
   getGoals: (userId) => {
     if (!userId) return Promise.resolve([]);
     return withFallback(
-      () => http.get("/api/goals", { params: { userId } }),
+      async () => {
+        const res = await http.get("/api/goals", { params: { userId } });
+        const list = Array.isArray(res.data) ? res.data : [];
+        return { data: list.filter((g) => (g.userId || "demoUser") === userId) };
+      },
       () => readLocalFallback().goals.filter((g) => (g.userId || "demoUser") === userId)
     );
   },

@@ -346,6 +346,9 @@ function loadStore() {
     if (fs.existsSync(SNAPSHOT_PATH)) {
       const parsed = JSON.parse(fs.readFileSync(SNAPSHOT_PATH, "utf8"));
       if (parsed && Array.isArray(parsed.dietFoods) && Array.isArray(parsed.workoutPlans)) {
+        if (Array.isArray(parsed.goals)) {
+          parsed.goals = parsed.goals.map((g) => ({ userId: "demoUser", ...g }));
+        }
         store = parsed;
         return store;
       }

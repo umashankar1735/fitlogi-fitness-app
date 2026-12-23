@@ -82,7 +82,7 @@ function Goals() {
       </div>
 
       {error && <p style={{ color: "#dc2626", textAlign: "center" }}>{error}</p>}
-      <AuthBanner contextLabel="personal goals" />
+      <AuthBanner contextLabel="goals" />
 
       <div className="active-goals">
         <h3>Active Goals ({goals.length})</h3>
